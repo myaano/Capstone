@@ -487,6 +487,8 @@ export default function PaperView({
                   </p>
                 )}
 
+                {showViewer && <PdfViewer fileUrl={fileUrl} />}
+
                 {showLink && (
                   <Link
                     href={fileUrl}

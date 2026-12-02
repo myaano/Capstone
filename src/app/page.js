@@ -294,15 +294,6 @@ export default function Home() {
   }, [Analytics]);
   //use Gsap
 
-  // Lenis calculates the page's scrollable height near mount, before the
-  // Analytics fetch resolves - the pie chart/campus list/most-viewed
-  // papers that get added afterward make the page taller, but Lenis
-  // never finds out unless told to resize, so scroll gets capped short
-  // of the real bottom. requestAnimationFrame waits for that new content
-  // to actually paint before recalculating.
-  // Also re-runs when the program dropdown's result list changes
-  // (selectedProgramId / programAnalytics) - picking a program swaps in a
-  // different-height list, and without this, scrolling past that point
   // gets stuck exactly like the original Analytics-load issue did.
   useEffect(() => {
     if (!Analytics) return;
@@ -315,15 +306,6 @@ export default function Home() {
   //useAuthStore checks user and loading
   const user = useAuthStore((state) => state.user);
   const isLoading = useAuthStore((state) => state.isLoading);
-
-  //analytics pie chart fetch
-
-  // useEffect(() => {
-  //   async function PieChartData() {
-  //     try {
-  //     } catch {}
-  //   }
-  // }, []);
 
   return (
     <>

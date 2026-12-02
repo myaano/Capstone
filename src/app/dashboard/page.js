@@ -296,17 +296,24 @@ export default function Dashboard() {
     // the overlay can show its own success/error message and decide
     // when to close itself
     try {
-      await updatePaper(updatedPaper.id, body);
+      const result = await updatePaper(updatedPaper.id, body);
+      if (!result?.ok) {
+        // already a plain sentence from actions.js (Laravel's text isn't shown)
+        return {
+          success: false,
+          message: result?.message || "The changes couldn't be saved.",
+        };
+      }
       // re-fetch instead of patching the list in place - Laravel's update
       // response doesn't include the nested campus/college/program objects
       // the card needs, so this is what makes the change show up without
       // a manual hard refresh
       await refreshPapers();
       return { success: true, message: "Paper updated successfully." };
-    } catch (err) {
+    } catch {
       return {
         success: false,
-        message: err.message || "Failed to update paper.",
+        message: "Something went wrong while saving. Please try again.",
       };
     }
   }
