@@ -40,9 +40,57 @@ export async function fetchPapers(
   return res.json();
 }
 
+// Plain-language names for the fields Laravel can complain about
+const FIELD_LABELS = {
+  title: "Title",
+  researchers: "Researchers",
+  abstract: "Abstract",
+  year: "Year",
+  paper_type: "Paper type",
+  campus_id: "Campus",
+  college_id: "College",
+  program_id: "Program",
+  category_id: "Category",
+  file: "File",
+};
+
+// Turns a failed edit into a short sentence for the person using the page.
+// Laravel's own error text is never passed on (it is only logged below).
+function phraseUpdateError(status, bodyText) {
+  if (status === 401) return "Your session has expired. Please log in again.";
+  if (status === 403) return "You're not allowed to edit this paper.";
+  if (status === 404) {
+    return "This paper could not be found. Refresh the page and try again.";
+  }
+  if (status === 413)
+    return "The file is too large. Please choose a smaller PDF.";
+  if (status === 422) {
+    let fields = [];
+    try {
+      fields = Object.keys(JSON.parse(bodyText)?.errors ?? {});
+    } catch {
+      // not JSON: fall through to the general sentence
+    }
+    const labels = [
+      ...new Set(fields.map((f) => FIELD_LABELS[f]).filter(Boolean)),
+    ];
+    return labels.length > 0
+      ? `Please check these fields and try again: ${labels.join(", ")}.`
+      : "Some of the details aren't valid. Please check them and try again.";
+  }
+  if (status >= 500) {
+    return "Something went wrong on the server. Please try again in a moment.";
+  }
+  return "The changes couldn't be saved. Please try again.";
+}
+
 // Called from the dashboard overlay's "Submit edit" button.
 // Always sends FormData (not JSON) since a replacement file may be attached -
 // same POST + _method=PUT workaround used for multipart updates in Laravel.
+//
+// It RETURNS { ok, message } instead of throwing: a message thrown from a
+// server action is replaced by a generic one in production builds, so a
+// returned message is what actually reaches the screen.
 
 //update paper
 
@@ -54,21 +102,32 @@ export async function updatePaper(id, formData) {
   const token = formData.get("token")?.toString().trim() || "";
   formData.delete("token");
 
-  const res = await fetch(`${API_URL}/papers/${id}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    body: formData,
-  });
-
-  if (!res.ok) {
-    const errorText = await res.text();
-    console.error(`updatePaper failed: ${res.status} - ${errorText}`);
-    throw new Error(errorText || "Failed to update paper");
+  let res;
+  try {
+    res = await fetch(`${API_URL}/papers/${id}`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+  } catch {
+    return {
+      ok: false,
+      message:
+        "Could not reach the server. Please check your connection and try again.",
+    };
   }
 
-  return res.json();
+  if (!res.ok) {
+    // the real reason stays in the terminal running `npm run dev`
+    const errorText = await res.text();
+    console.error(`updatePaper failed: ${res.status} - ${errorText}`);
+    return { ok: false, message: phraseUpdateError(res.status, errorText) };
+  }
+
+  return { ok: true, data: await res.json().catch(() => null) };
 }
 
 // Called from the overlay's "Yes, delete" confirmation step.
